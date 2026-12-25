@@ -1,10 +1,13 @@
 import { useMemo, useState } from "react";
 import devices from "./data/devices.json";
 import { applyFilters, getCategories } from "./lib/catalog.js";
+import { safeParse } from "./lib/safe.js";
 import { Header } from "./components/Header.jsx";
 import { Panel } from "./components/Panel.jsx";
 import { Counter } from "./components/Counter.jsx";
 import { CardList } from "./components/CardList.jsx";
+
+const FAVORITES_STORAGE_KEY = "webcatalog_favorites_v1";
 
 function isSafeImageUrl(url) {
   if (typeof url !== "string") return false;
@@ -55,11 +58,32 @@ function parseSortValue(sortValue) {
   }
 }
 
+function readInitialFavorites() {
+  try {
+    const raw = window.localStorage.getItem(FAVORITES_STORAGE_KEY);
+    const parsed = safeParse(raw, []);
+    return Array.isArray(parsed) ? parsed.map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeFavorites(nextFavorites) {
+  try {
+    window.localStorage.setItem(
+      FAVORITES_STORAGE_KEY,
+      JSON.stringify(nextFavorites)
+    );
+  } catch {
+    // Ігноруємо помилки квоти або обмежень сховища
+  }
+}
+
 export function App() {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
   const [sortDir, setSortDir] = useState("default");
-  const [favorites, setFavorites] = useState([]);
+  const [favorites, setFavorites] = useState(() => readInitialFavorites());
 
   const categories = useMemo(() => getCategories(devices), []);
 
@@ -76,11 +100,14 @@ export function App() {
 
   function handleToggleFavorite(id) {
     const normalizedId = String(id);
-    setFavorites((prev) =>
-      prev.includes(normalizedId)
+    setFavorites((prev) => {
+      const next = prev.includes(normalizedId)
         ? prev.filter((itemId) => itemId !== normalizedId)
-        : [...prev, normalizedId]
-    );
+        : [...prev, normalizedId];
+
+      writeFavorites(next);
+      return next;
+    });
   }
 
   function handleReset() {
