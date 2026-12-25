@@ -1,7 +1,7 @@
-export function Counter({ text }) {
+export function Counter({ filteredCount, totalCount }) {
   return (
     <p id="results-count" aria-live="polite">
-      {text}
+      Знайдено: {filteredCount} з {totalCount}
     </p>
   );
 }
